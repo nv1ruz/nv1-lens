@@ -41,6 +41,18 @@ describe("compute", () => {
     expect(solo.children).toEqual([])
   })
 
+  it("keeps the tokens of a delegated agent and the primary's own work", () => {
+    const report = compute(sessions, steps, "24h", NOW, "all", null)
+    const orch = report.families.find((f) => f.primary === "orch")!
+    expect(orch.children[0].tokens).toEqual(tokens(300))
+    expect(orch.own.sessions).toBe(1)
+    expect(orch.own.steps).toBe(1)
+    expect(sumTokens(orch.own.tokens)).toBe(100)
+    expect(orch.own.share).toBeCloseTo(100 / 600)
+    const solo = report.families.find((f) => f.primary === "solo")!
+    expect(sumTokens(solo.own.tokens)).toBe(200)
+  })
+
   it("reports the route of the period", () => {
     const report = compute(sessions, steps, "24h", NOW, "all", null)
     expect(report.route.delegated).toBe(1)

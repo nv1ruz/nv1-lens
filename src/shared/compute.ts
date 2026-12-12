@@ -1,4 +1,5 @@
 import {
+  subTokens,
   sumTokens,
   zeroTokens,
   type AgentShare,
@@ -47,7 +48,7 @@ function rootOf(byId: Map<string, SessionRow>, id: string): string {
 }
 
 type AgentAcc = { sessions: Set<string>; subagents: Set<string>; steps: number; tokens: Tokens }
-type ChildAcc = { sessions: Set<string>; steps: number; tokens: number }
+type ChildAcc = { sessions: Set<string>; steps: number; tokens: Tokens }
 type ConvAcc = {
   root: string
   title: string
@@ -130,10 +131,10 @@ export function compute(
     if (step.time < conv.first) conv.first = step.time
     if (step.time > conv.last) conv.last = step.time
     if (isChild) {
-      const child = conv.children.get(step.agent) ?? { sessions: new Set(), steps: 0, tokens: 0 }
+      const child = conv.children.get(step.agent) ?? { sessions: new Set(), steps: 0, tokens: zeroTokens() }
       child.sessions.add(step.sessionId)
       child.steps += 1
-      child.tokens += sumTokens(step.tokens)
+      addTokens(child.tokens, step.tokens)
       conv.children.set(step.agent, child)
     }
     convs.set(root, conv)
@@ -170,12 +171,12 @@ export function compute(
     family.steps += conv.steps
     addTokens(family.tokens, conv.tokens)
     for (const [agent, child] of conv.children) {
-      const target = family.children.get(agent) ?? { sessions: new Set(), steps: 0, tokens: 0 }
+      const target = family.children.get(agent) ?? { sessions: new Set(), steps: 0, tokens: zeroTokens() }
       for (const id of child.sessions) target.sessions.add(id)
       target.steps += child.steps
-      target.tokens += child.tokens
+      addTokens(target.tokens, child.tokens)
       family.children.set(agent, target)
-      family.childTokens += child.tokens
+      family.childTokens += sumTokens(child.tokens)
     }
     families.set(primary, family)
   }
@@ -184,9 +185,17 @@ export function compute(
     .map(([primary, family]) => {
       const total = sumTokens(family.tokens)
       const children: FamilyChild[] = [...family.children.entries()]
-        .map(([agent, child]) => ({ agent, sessions: child.sessions.size, steps: child.steps, tokens: child.tokens, shareOfFamily: shareOf(child.tokens, total) }))
-        .sort((a, b) => b.tokens - a.tokens)
-      return { primary, sessions: family.sessions, subagents: family.subagents, steps: family.steps, tokens: family.tokens, share: shareOf(total, totalTokens), children, childShare: shareOf(family.childTokens, total) }
+        .map(([agent, child]) => ({ agent, sessions: child.sessions.size, steps: child.steps, tokens: child.tokens, shareOfFamily: shareOf(sumTokens(child.tokens), total) }))
+        .sort((a, b) => sumTokens(b.tokens) - sumTokens(a.tokens))
+      // Lo propio del primario: la familia menos sus hijos, así las filas anidadas suman la fila del squad.
+      const childSteps = children.reduce((sum, child) => sum + child.steps, 0)
+      const childTokens = children.reduce((sum, child) => {
+        addTokens(sum, child.tokens)
+        return sum
+      }, zeroTokens())
+      const ownTokens = subTokens(family.tokens, childTokens)
+      const own = { sessions: family.sessions, steps: family.steps - childSteps, tokens: ownTokens, share: shareOf(sumTokens(ownTokens), totalTokens) }
+      return { primary, sessions: family.sessions, subagents: family.subagents, steps: family.steps, tokens: family.tokens, share: shareOf(total, totalTokens), children, childShare: shareOf(family.childTokens, total), own }
     })
     .sort((a, b) => sumTokens(b.tokens) - sumTokens(a.tokens))
 

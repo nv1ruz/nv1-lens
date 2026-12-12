@@ -24,6 +24,14 @@ export type Tokens = {
 export const zeroTokens = (): Tokens => ({ input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0 })
 /** La suma de los cinco componentes: input, output, reasoning y las dos cache. */
 export const sumTokens = (t: Tokens): number => t.input + t.output + t.reasoning + t.cacheRead + t.cacheWrite
+/** La diferencia componente a componente, sin bajar de cero: lo que queda de `a` al restarle `b`. */
+export const subTokens = (a: Tokens, b: Tokens): Tokens => ({
+  input: Math.max(0, a.input - b.input),
+  output: Math.max(0, a.output - b.output),
+  reasoning: Math.max(0, a.reasoning - b.reasoning),
+  cacheRead: Math.max(0, a.cacheRead - b.cacheRead),
+  cacheWrite: Math.max(0, a.cacheWrite - b.cacheWrite),
+})
 
 // Un step de asistente: la unidad que lleva tokens y un tiempo, así una ventana
 // lo puede cortar. El total de una session no se puede cortar; un step sí.
@@ -67,8 +75,18 @@ export type FamilyChild = {
   agent: string
   sessions: number
   steps: number
-  tokens: number
+  tokens: Tokens
+  // La parte del squad, no del período: un hijo se mide contra su familia.
   shareOfFamily: number
+}
+
+// Lo que el agent primario hizo en sus propias conversaciones: la familia menos
+// lo que delegó. Es su fila en la tabla anidada, y suma con los hijos.
+export type FamilyOwn = {
+  sessions: number
+  steps: number
+  tokens: Tokens
+  share: number
 }
 
 // Un squad: el agent primario de un árbol y los agents a los que delegó, sobre
@@ -82,6 +100,7 @@ export type Family = {
   share: number
   children: FamilyChild[]
   childShare: number
+  own: FamilyOwn
 }
 
 export type Route = {
