@@ -49,6 +49,26 @@ describe("createService", () => {
     expect(report.totals.sessions).toBe(2)
   })
 
+  it("scopes to the conversation of a session, root and delegated sessions", async () => {
+    const report = await service(fixture()).report("24h", "session", undefined, "r1")
+    expect(report.totals.tokens.input).toBe(450)
+    expect(report.totals.steps).toBe(4)
+    expect(report.totals.sessions).toBe(1)
+    expect(report.totals.subagents).toBe(2)
+  })
+
+  it("scopes to the same conversation when opened from a delegated session", async () => {
+    const report = await service(fixture()).report("24h", "session", undefined, "c1")
+    expect(report.totals.tokens.input).toBe(450)
+    expect(report.totals.sessions).toBe(1)
+  })
+
+  it("answers zeros for a session scope without a session", async () => {
+    const report = await service(fixture()).report("24h", "session", undefined)
+    expect(report.totals.steps).toBe(0)
+    expect(report.project).toBeNull()
+  })
+
   it("answers zeros when no project contains the directory", async () => {
     const report = await service(fixture()).report("24h", "project", "/home/u/code/gamma")
     expect(report.project).toBeNull()

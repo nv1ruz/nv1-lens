@@ -70,6 +70,25 @@ describe("compute", () => {
     expect(work.steps).toBe(1)
   })
 
+  it("groups conversations by project over all of them", () => {
+    const rows = [
+      session({ id: "a1", agent: "x", project: "alpha" }),
+      session({ id: "b1", agent: "y", project: "beta" }),
+      session({ id: "b2", agent: "y", project: "beta" }),
+    ]
+    const window = [
+      step({ sessionId: "a1", tokens: tokens(100) }),
+      step({ sessionId: "b1", tokens: tokens(300) }),
+      step({ sessionId: "b2", tokens: tokens(100) }),
+    ]
+    const report = compute(rows, window, "24h", NOW, "all", null)
+    expect(report.byProject.map((p) => [p.project, p.sessions, p.steps])).toEqual([
+      ["beta", 2, 2],
+      ["alpha", 1, 1],
+    ])
+    expect(report.byProject[0].share).toBeCloseTo(0.8)
+  })
+
   it("counts sessions and steps per model", () => {
     const report = compute(sessions, steps, "24h", NOW, "all", null)
     expect(report.byModel).toHaveLength(1)

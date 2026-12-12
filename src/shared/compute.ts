@@ -8,6 +8,7 @@ import {
   type FamilyChild,
   type ModelShare,
   type Period,
+  type ProjectShare,
   type Report,
   type Route,
   type Scope,
@@ -31,7 +32,7 @@ const shareOf = (tokens: number, total: number): number => (total > 0 ? tokens /
 // El root de una session: camina `parentId` mientras el padre exista y no se
 // haya visitado en esta caminata. Un padre ausente deja la session como su propio
 // root; un ciclo se detiene en el primer miembro que vuelve a encontrar.
-function rootOf(byId: Map<string, SessionRow>, id: string): string {
+export function rootOf(byId: Map<string, SessionRow>, id: string): string {
   let current = id
   const visited = new Set([current])
   for (;;) {
@@ -207,7 +208,9 @@ export function compute(
     childrenPerDelegated: delegated > 0 ? childSessions.size / delegated : 0,
   }
 
-  const conversations: Conversation[] = [...convs.values()]
+  // Todas las conversaciones, antes de recortar el listado que muestra la página:
+  // el proyecto agrupa el total, no sólo las cinco más caras.
+  const allConversations: Conversation[] = [...convs.values()]
     .map((conv) => {
       const created = byId.get(conv.root)?.created ?? conv.first
       return {
@@ -223,7 +226,20 @@ export function compute(
       }
     })
     .sort((a, b) => sumTokens(b.tokens) - sumTokens(a.tokens))
-    .slice(0, 5)
+
+  const byProjectMap = new Map<string, { sessions: number; steps: number; tokens: Tokens }>()
+  for (const conv of allConversations) {
+    const acc = byProjectMap.get(conv.project) ?? { sessions: 0, steps: 0, tokens: zeroTokens() }
+    acc.sessions += 1
+    acc.steps += conv.steps
+    addTokens(acc.tokens, conv.tokens)
+    byProjectMap.set(conv.project, acc)
+  }
+  const byProject: ProjectShare[] = [...byProjectMap.entries()]
+    .map(([project, acc]) => ({ project, sessions: acc.sessions, steps: acc.steps, tokens: acc.tokens, share: shareOf(sumTokens(acc.tokens), totalTokens) }))
+    .sort((a, b) => sumTokens(b.tokens) - sumTokens(a.tokens))
+
+  const conversations = allConversations.slice(0, 5)
 
   const orphans = [...childSessions].filter((id) => {
     const parentId = byId.get(id)?.parentId
@@ -249,6 +265,7 @@ export function compute(
     totals: { tokens: grand, steps: steps.length, sessions: convs.size, subagents: childSessions.size },
     byAgent,
     byModel,
+    byProject,
     families: familyRows,
     route,
     conversations,

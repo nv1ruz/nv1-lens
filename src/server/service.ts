@@ -2,7 +2,7 @@
 // los steps del período, computa y responde. Cada fallo que el usuario puede
 // accionar es un ServiceError con un código del contrato.
 import { PERIOD_MS, type ErrorCode, type Period, type Report, type Scope } from "../shared/contract"
-import { compute } from "../shared/compute"
+import { compute, rootOf } from "../shared/compute"
 import { checkSchema, resolveDbPath } from "./db"
 import { openReadonly, type Db } from "./driver"
 import { loadSessions, loadSteps, resolveProject, resolveProjectBySession } from "./load"
@@ -78,6 +78,17 @@ export function createService(deps: ServiceDeps = {}): Service {
         if (!found) return compute(sessions, [], period, to, scope, null)
         projectIds = found.ids
         projectName = found.name
+      }
+      // Una session cuenta su conversación entera: la raíz y todo lo que delegó,
+      // también cuando la página se abrió desde una session delegada.
+      if (scope === "session") {
+        const byId = new Map(sessions.map((s) => [s.id, s]))
+        const found = sessionId ? byId.get(sessionId) : undefined
+        if (!found) return compute(sessions, [], period, to, scope, null)
+        const root = rootOf(byId, found.id)
+        const ids = sessions.filter((s) => rootOf(byId, s.id) === root).map((s) => s.id)
+        const steps = loadSteps(handle, from, to, agents, undefined, ids)
+        return compute(sessions, steps, period, to, scope, found.project)
       }
       const steps = loadSteps(handle, from, to, agents, projectIds)
       return compute(sessions, steps, period, to, scope, projectName)

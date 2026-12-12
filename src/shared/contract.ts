@@ -9,7 +9,9 @@ export const PERIOD_MS: Record<Period, number> = {
   "30d": 2_592_000_000,
 }
 
-export const SCOPES = ["all", "project"] as const
+// En el orden en que la tecla `s` los recorre: el proyecto de la session (el
+// default), la conversación de esa session, y todos los proyectos.
+export const SCOPES = ["project", "session", "all"] as const
 export type Scope = (typeof SCOPES)[number]
 
 export type Tokens = {
@@ -58,6 +60,16 @@ export type AgentShare = {
   agent: string
   sessions: number
   subagents: number
+  steps: number
+  tokens: Tokens
+  share: number
+}
+
+// Un proyecto del período: sus conversaciones, no sus agents. Suma con el resto
+// y es la respuesta a "qué proyecto se lleva los tokens" cuando el scope es `all`.
+export type ProjectShare = {
+  project: string
+  sessions: number
   steps: number
   tokens: Tokens
   share: number
@@ -150,6 +162,7 @@ export type Report = {
   totals: Totals
   byAgent: AgentShare[]
   byModel: ModelShare[]
+  byProject: ProjectShare[]
   families: Family[]
   route: Route
   conversations: Conversation[]
@@ -168,7 +181,7 @@ export const rpcDefinition = {
         type: "object",
         properties: {
           period: { type: "string", enum: ["24h", "7d", "30d"] },
-          scope: { type: "string", enum: ["all", "project"] },
+          scope: { type: "string", enum: [...SCOPES] },
           directory: { type: "string" },
           sessionId: { type: "string" },
         },

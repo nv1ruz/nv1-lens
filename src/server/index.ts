@@ -3,11 +3,10 @@
 // módulo no tiene top-level await.
 import type { Plugin } from "@opencode/plugin"
 import type { RpcHandlers } from "@opencode/plugin/promise/rpc"
-import { rpcDefinition, type Period, type Scope } from "../shared/contract"
+import { rpcDefinition, SCOPES, type Period, type Scope } from "../shared/contract"
 import { ServiceError, createService } from "./service"
 
 const PERIODS: readonly Period[] = ["24h", "7d", "30d"]
-const SCOPES: readonly Scope[] = ["all", "project"]
 
 const periodOf = (input: unknown): Period => PERIODS.find((p) => p === (input as { period?: unknown } | null)?.period) ?? "24h"
 const scopeOf = (input: unknown): Scope => SCOPES.find((s) => s === (input as { scope?: unknown } | null)?.scope) ?? "all"

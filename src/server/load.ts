@@ -53,11 +53,20 @@ export function loadSessions(db: Db): SessionRow[] {
   return sessions
 }
 
-/** Los steps de asistente de la ventana `[from, to)`, opcionalmente de un proyecto. */
-export function loadSteps(db: Db, from: number, to: number, agents: ReadonlyMap<string, string>, projectIds?: readonly string[]): StepRow[] {
-  if (projectIds !== undefined && projectIds.length === 0) return []
-  const scoped = projectIds !== undefined ? ` and s.project_id in (${projectIds.map(() => "?").join(", ")})` : ""
-  const params: unknown[] = projectIds !== undefined ? [from, to, ...projectIds] : [from, to]
+/** Los steps de asistente de la ventana `[from, to)`, opcionalmente de un proyecto o de un conjunto de sessions. */
+export function loadSteps(db: Db, from: number, to: number, agents: ReadonlyMap<string, string>, projectIds?: readonly string[], sessionIds?: readonly string[]): StepRow[] {
+  if (projectIds?.length === 0 || sessionIds?.length === 0) return []
+  const params: unknown[] = [from, to]
+  const where: string[] = []
+  if (projectIds !== undefined) {
+    where.push(`s.project_id in (${projectIds.map(() => "?").join(", ")})`)
+    params.push(...projectIds)
+  }
+  if (sessionIds !== undefined) {
+    where.push(`m.session_id in (${sessionIds.map(() => "?").join(", ")})`)
+    params.push(...sessionIds)
+  }
+  const scoped = where.length > 0 ? ` and ${where.join(" and ")}` : ""
   const rows = db.all(
     `select m.session_id, m.data, m.time_created from session_message m left join session_v2 s on s.id = m.session_id
      where m.type = 'assistant' and m.time_created >= ? and m.time_created < ? and ${FORK_GUARD("m")}${scoped}`,

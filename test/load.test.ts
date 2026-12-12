@@ -57,6 +57,14 @@ describe("loadSteps", () => {
     expect(steps.reduce((total, s) => total + s.tokens.input, 0)).toBe(520)
     db.close()
   })
+
+  it("cuts to the given sessions", async () => {
+    const db = await openReadonly(fixture())
+    const agents = new Map(loadSessions(db).map((s) => [s.id, s.agent]))
+    const steps = loadSteps(db, NOW - 86_400_000, NOW, agents, undefined, ["r1", "c1", "f1"])
+    expect(steps.reduce((total, s) => total + s.tokens.input, 0)).toBe(450)
+    db.close()
+  })
 })
 
 describe("resolveProject", () => {
