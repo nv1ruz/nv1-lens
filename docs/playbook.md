@@ -65,8 +65,8 @@ muestra `rpc_unavailable`.
 2. `npm run build`, después `opencode plugin update`.
 3. Si el server tira un error, está en el log del servicio, no en la página.
 
-**Verificación.** La página dibuja cifras, y la línea bajo el total nombra un
-scope.
+**Verificación.** La página dibuja cifras, y el encabezado nombra el alcance
+(`project` o `all projects`).
 
 **Rollback.** `opencode plugin remove <specifier>`; reiniciá.
 

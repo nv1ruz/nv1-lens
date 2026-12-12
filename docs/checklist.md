@@ -104,7 +104,7 @@ Contrato: [`decisions.md`](decisions.md).
 | --- | --- | --- |
 | La página abre y están todas las secciones | una corrida en OpenCode, la lista de "En una máquina real" | el dueño |
 | Las cifras entran en 80 columnas y un nombre largo se corta | una terminal de 80 columnas | el dueño |
-| `h` oculta cada nombre, y `h` de nuevo los muestra | una corrida | el dueño |
+| `h` oculta los títulos de sessions y los nombres de proyecto, y `h` de nuevo los muestra | una corrida | el dueño |
 | Un nombre conserva su color entre tablas y períodos, y se lee en los dos temas | una corrida en cada tema | el dueño |
 | Los buckets de context suman el total estimado de la session | una corrida, una session | el dueño |
 
@@ -155,15 +155,17 @@ alguna es un defecto de la página, no una verdad nueva.
 Lo corre el dueño, en su OpenCode. Son los casos de arriba que ningún test
 alcanza.
 
-- [ ] `/nv1-lens` abre la página: el encabezado (`tokens · sessions · subagents ·
-      steps`, después cache hit y scope), el selector de período, "By squad", "By
-      agent", "By model", "Route" con sus tres bloques (tokens, conversaciones,
-      fan-out), "Largest sessions", "Context", "What to do"; `Esc` vuelve. —
-      fecha, observación:
+- [ ] `/nv1-lens` abre la página: el resumen (tokens, conversations, subagent
+      sessions, steps, cached), el alcance y el selector de período, "What to do",
+      "By squad" con el primario (`· own`) y sus delegados anidados, "By model",
+      "Route" en tres métricas, "Largest conversations", "Context — largest
+      session"; `Esc` vuelve. — fecha, observación:
+- [ ] En "By squad", las filas anidadas suman la fila del squad en sessions, steps
+      y tokens. — fecha, observación:
 - [ ] Izquierda y derecha cambian el período y todas las cifras cambian con él. —
       fecha, observación:
-- [ ] Al abrir, el scope es el proyecto de la session; `s` lo pasa a todos los
-      proyectos y vuelve, y la línea bajo el total dice cuál. — fecha, observación:
+- [ ] Al abrir, el alcance es el proyecto de la session; `s` lo pasa a todos los
+      proyectos y vuelve, y el encabezado dice cuál. — fecha, observación:
 - [ ] `h` oculta los títulos de sessions y los nombres de proyecto; `h` de nuevo
       los muestra. — fecha, observación:
 - [ ] `r` recalcula y las cifras avanzan. — fecha, observación:

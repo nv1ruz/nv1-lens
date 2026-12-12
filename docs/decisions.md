@@ -37,6 +37,21 @@ configuración.
 | Empaquetado | Dos entry points y un contrato compartido, sin hooks ni estado | El host carga cada mitad en su runtime; una no debe tumbar la otra |
 | Reglas | Genéricas, sin nombre de squad, agent o preset | El plugin sirve para cualquier conjunto de agents; un preset es dato |
 
+## Forma de la página
+
+| Decisión | Valor | Razón |
+| --- | --- | --- |
+| Orden | Resumen y recomendaciones antes que el detalle | La página promete "qué hacer al respecto"; una respuesta debajo de siete tablas no se lee |
+| Squad anidado | El squad es la fila del total; el primario va como `· own` y los delegados cuelgan debajo | La relación agent→squad no se veía, y `sessions` significaba dos cosas en la misma columna |
+| Proporción | Barra y porcentaje en una sola columna final | Eran la misma cifra dibujada dos veces |
+| Route | Tres métricas con su etiqueta, no tres tablas | Tres headers de una fila, cada uno con otro significado, se leían como una tabla rota |
+| Context | Nombra su sujeto: la sesión más grande | "Context" sin sujeto en una página con decenas de sesiones |
+| Alcance | Junto al selector de período | Es un control, no una cifra del período |
+| Rótulo de rol | `· own` es texto fijo; el nombre de cada fila sale del dato | Ningún patrón de nomenclatura sostiene la agrupación |
+
+Un agent delegado por dos squads aparece en los dos: la familia está enraizada
+en su primario, no es una partición de agents.
+
 ## Alternativas descartadas
 
 | Alternativa | Por qué no |
@@ -52,6 +67,9 @@ configuración.
 | Abrir siempre en todos los proyectos y dejar que el usuario cambie | La cifra más grande del período es la de otra cosa: se lee como si fuera propia |
 | Un entry point que registra las dos mitades | Un fallo en una arrastra la otra, y las dos viven en runtimes distintos |
 | Un conjunto de reglas por preset | Correcto para una configuración y equivocado para la siguiente |
+| La fila del squad como el primario solo, con el total implícito en la suma del árbol | El total del squad deja de existir como número y no se puede comparar un squad con otro |
+| Una sección `By agent` aparte | Repetía el total de cada agent sin decir a qué squad pertenecía; la relación ya está en el árbol |
+| Rotular la fila propia `primary` | Un agent que se llame `primary` vuelve la fila ambigua |
 | Migrar el build a tsdown para sacar Babel | El JSX de Solid sólo lo compila `babel-preset-solid`: Oxc y Rolldown no tienen plugins de AST, y `solid-jsx-oxc` está en alpha. El build entero son 400 ms |
 
 ## Invariantes

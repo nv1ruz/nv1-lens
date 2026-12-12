@@ -38,8 +38,8 @@ export function formatRange(period: Period, from: number, to: number): string {
   return fmt.formatRange(new Date(from), new Date(end))
 }
 
-/** La línea de teclas que la página muestra al pie. */
-export const HELP = "← → period · s scope · ↑ ↓ pgup pgdn home end scroll · h names · r refresh · Esc back"
+/** La línea de teclas que la página muestra al pie: primero lo que cambia la vista, después lo que la recorre. */
+export const HELP = "←→ period · s scope · h names · r refresh · Esc back · ↑↓/j/k scroll · pgup/pgdn · home/end"
 
 const ERROR_TEXT: Record<string, string> = {
   db_not_found: "The OpenCode database was not found. Set OPENCODE_DB if it lives elsewhere.",

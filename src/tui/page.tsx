@@ -37,16 +37,22 @@ const MAX_WIDTH = 120
 
 const total = (t: Tokens): number => sumTokens(t)
 
-// Una fila de una tabla: un nombre, sus cifras, y la parte del total que muestra su barra (0 a 1).
-type Row = { name: string; parts?: [string, "base" | "muted"][]; figures: string[]; part?: number; color?: RGBA }
-const widths = (head: string[], rows: Row[]): number[] => head.slice(1).map((h, i) => Math.max(h.length, ...rows.map((row) => row.figures[i]?.length ?? 0)))
+// Una fila de una tabla: un nombre, sus cifras y su parte del total (0 a 1). La
+// proporción va en una sola celda al final: la barra y el porcentaje juntos.
+type Row = { name: string; glyph?: string; bold?: boolean; figures: string[]; part: number; color?: RGBA }
+// El header lleva el nombre de la entidad, las cifras y la proporción: todo menos
+// la columna de la barra se paddea con el ancho de sus datos.
+const widths = (head: string[], rows: Row[]): number[] => head.slice(1, -1).map((h, i) => Math.max(h.length, ...rows.map((row) => row.figures[i]?.length ?? 0)))
 
-function Bar(props: { p: () => Palette; part: number; cells: number; color: () => RGBA }) {
+// La proporción de una fila: la barra que la dibuja y el porcentaje que la dice,
+// así la cifra y el dibujo no ocupan dos columnas.
+function Share(props: { p: () => Palette; part: number; cells: number; color: () => RGBA }) {
   const fill = () => barText(props.part, props.cells)
   return (
     <text flexShrink={0} wrapMode="none">
       <span style={{ fg: props.color() }}>{fill()}</span>
       <span style={{ fg: props.p().muted }}>{"·".repeat(Math.max(0, props.cells - [...fill()].length))}</span>
+      <span style={{ fg: props.p().base }}>{pct(props.part).padStart(6)}</span>
     </text>
   )
 }
@@ -56,28 +62,31 @@ function Bar(props: { p: () => Palette; part: number; cells: number; color: () =
 function Table(props: { p: () => Palette; head: string[]; rows: () => Row[]; empty: string; cells?: number }) {
   const data = createMemo(() => props.rows())
   const w = createMemo(() => widths(props.head, data()))
-  const cells = props.cells ?? 0
-  const row = (r: Row, tone: "muted" | "base") => {
-    const fg = () => (tone === "muted" ? props.p().muted : r.color ?? props.p().base)
+  const cells = props.cells ?? 8
+  const row = (r: Row, tone: "head" | "body") => {
+    const muted = tone === "head"
     return (
       <box flexDirection="row" columnGap={2}>
         <box flexGrow={1} minWidth={0} overflow="hidden">
-          <text wrapMode="none">
-            {r.parts ? r.parts.map(([text, partTone]) => <span style={{ fg: partTone === "muted" ? props.p().muted : r.color ?? props.p().base }}>{text}</span>) : <span style={{ fg: fg() }}>{r.name}</span>}
+          <text wrapMode="none" truncate>
+            {r.glyph ? <span style={{ fg: props.p().muted }}>{r.glyph}</span> : null}
+            <span style={{ fg: muted ? props.p().muted : r.color ?? props.p().base, bold: r.bold }}>{r.name}</span>
           </text>
         </box>
         {r.figures.map((cell, i) => (
-          <text flexShrink={0} wrapMode="none" fg={tone === "muted" ? props.p().muted : props.p().base}>{cell.padStart(w()[i])}</text>
+          <text flexShrink={0} wrapMode="none" fg={muted ? props.p().muted : props.p().base}>
+            {cell.padStart(w()[i])}
+          </text>
         ))}
-        {cells > 0 ? (tone === "base" ? <Bar p={props.p} part={r.part ?? 0} cells={cells} color={fg} /> : <text flexShrink={0} fg={props.p().muted}>{" ".repeat(cells)}</text>) : null}
+        {muted ? <text flexShrink={0} wrapMode="none" fg={props.p().muted}>{"share".padStart(cells + 6)}</text> : <Share p={props.p} part={r.part} cells={cells} color={() => r.color ?? props.p().base} />}
       </box>
     )
   }
   return (
     <Show when={data().length > 0} fallback={<text fg={props.p().muted}>{props.empty}</text>}>
       <box flexDirection="column">
-        {row({ name: props.head[0], figures: props.head.slice(1) }, "muted")}
-        <For each={data()}>{(r) => row(r, "base")}</For>
+        {row({ name: props.head[0], figures: props.head.slice(1, -1), part: 0 }, "head")}
+        <For each={data()}>{(r) => row(r, "body")}</For>
       </box>
     </Show>
   )
@@ -91,6 +100,17 @@ function Section(props: { p: () => Palette; title: string; children: JSX.Element
         <box border={["top"]} borderColor={props.p().border} flexGrow={1} />
       </box>
       {props.children}
+    </box>
+  )
+}
+
+// Una métrica del route: una etiqueta fija y su valor. Tres números sueltos no
+// son una tabla, y no necesitan tres headers que cambian de significado.
+function Metric(props: { p: () => Palette; label: string; value: string }) {
+  return (
+    <box flexDirection="row" columnGap={2}>
+      <text flexShrink={0} wrapMode="none" fg={props.p().muted}>{props.label.padEnd(14)}</text>
+      <text wrapMode="none" fg={props.p().base}>{props.value}</text>
     </box>
   )
 }
@@ -109,14 +129,14 @@ function ContextSection(props: { p: () => Palette; context: () => ContextUsage |
       .slice(0, 10)
       .map((b) => ({
         name: contextLabel(b.id),
-        figures: [fmtCompact(b.tokens), pct(whole > 0 ? b.tokens / whole : 0)],
+        figures: [fmtCompact(b.tokens)],
         part: whole > 0 ? b.tokens / whole : 0,
         color: colorOf(props.p(), b.id),
       }))
   })
   return (
-    <Section p={props.p} title="Context">
-      <Show when={estimated() > 0} fallback={<text fg={props.p().muted}>{`Context unavailable for this session.${props.note() ? ` (${props.note()})` : ""}`}</text>}>
+    <Section p={props.p} title="Context — largest session">
+      <Show when={estimated() > 0} fallback={<text fg={props.p().muted}>{`Context unavailable for the largest session.${props.note() ? ` (${props.note()})` : ""}`}</text>}>
         <Table p={props.p} head={["source", "tokens", "share"]} rows={rows} empty="No context measured." cells={8} />
       </Show>
     </Section>
@@ -126,92 +146,70 @@ function ContextSection(props: { p: () => Palette; context: () => ContextUsage |
 function Body(props: { p: () => Palette; r: Report; hidden: () => boolean; context: () => ContextUsage | null; note: () => string | null }): JSX.Element {
   const tokens = props.r.totals.tokens
   const totalTokens = sumTokens(tokens)
-  const hit = pct(cacheHit(tokens))
-  const squadRows: Row[] = props.r.families.map((f) => ({
-    name: f.primary,
-    parts: f.children.length > 0 ? [[f.primary, "base"], [`  ← ${f.children.map((c) => c.agent).join(", ")}`, "muted"]] : undefined,
-    figures: [fmt(f.sessions), fmt(f.subagents), fmt(f.steps), fmtCompact(total(f.tokens)), pct(cacheHit(f.tokens)), pct(f.share)],
-    part: f.share,
-    color: colorOf(props.p(), f.primary),
-  }))
-  const agentRows: Row[] = props.r.byAgent.map((a) => ({
-    name: a.agent,
-    figures: [fmt(a.sessions), fmt(a.steps), fmtCompact(total(a.tokens)), pct(cacheHit(a.tokens)), pct(a.share)],
-    part: a.share,
-    color: colorOf(props.p(), a.agent),
-  }))
-  const modelRows: Row[] = props.r.byModel.map((m) => ({
-    name: m.model,
-    figures: [fmt(m.sessions), fmt(m.steps), fmtCompact(total(m.tokens)), pct(cacheHit(m.tokens)), pct(m.share)],
-    part: m.share,
-    color: colorOf(props.p(), m.model),
-  }))
+  const shareOfTotal = (t: Tokens) => (totalTokens > 0 ? total(t) / totalTokens : 0)
+  // El squad suma sus conversaciones raíz y sus sesiones delegadas; debajo, el
+  // primario es una fila más y la suma de las filas da el total del squad.
+  const squadRows = (): Row[] =>
+    props.r.families.flatMap((f) => {
+      const color = colorOf(props.p(), f.primary)
+      const own: Row = {
+        name: `${f.primary} · own`,
+        glyph: f.children.length > 0 ? "├ " : "└ ",
+        figures: [fmt(f.own.sessions), fmt(f.own.steps), fmtCompact(total(f.own.tokens)), pct(cacheHit(f.own.tokens))],
+        part: f.own.share,
+        color,
+      }
+      const kids: Row[] = f.children.map((c, i) => ({
+        name: c.agent,
+        glyph: i === f.children.length - 1 ? "└ " : "├ ",
+        figures: [fmt(c.sessions), fmt(c.steps), fmtCompact(total(c.tokens)), pct(cacheHit(c.tokens))],
+        part: shareOfTotal(c.tokens),
+        color: colorOf(props.p(), c.agent),
+      }))
+      const squad: Row = {
+        name: f.primary,
+        bold: true,
+        figures: [fmt(f.sessions + f.subagents), fmt(f.steps), fmtCompact(total(f.tokens)), pct(cacheHit(f.tokens))],
+        part: f.share,
+        color,
+      }
+      return [squad, own, ...kids]
+    })
+  const modelRows = (): Row[] =>
+    props.r.byModel.map((m) => ({
+      name: m.model,
+      figures: [fmt(m.sessions), fmt(m.steps), fmtCompact(total(m.tokens)), pct(cacheHit(m.tokens))],
+      part: shareOfTotal(m.tokens),
+      color: colorOf(props.p(), m.model),
+    }))
   const sessionRows = createMemo<Row[]>(() =>
     props.r.conversations.map((c) => ({
       name: `${visibleTitle(c.title, c.id, props.hidden())} · ${visibleProject(c.project, props.hidden())}`,
-      figures: [fmt(c.subagents), fmt(c.steps), duration(c.spanMs), fmtCompact(total(c.tokens)), pct(cacheHit(c.tokens)), pct(c.share)],
-      part: c.share,
+      figures: [fmt(c.subagents), fmt(c.steps), duration(c.spanMs), fmtCompact(total(c.tokens)), pct(cacheHit(c.tokens))],
+      part: shareOfTotal(c.tokens),
       color: props.p().accent,
     })),
   )
   const route = props.r.route
-  const tokenRows: Row[] = [
-    { name: "subagent sessions", figures: [pct(route.childShare)], part: route.childShare, color: props.p().accent },
-    { name: "primary sessions", figures: [pct(1 - route.childShare)], part: 1 - route.childShare },
-  ]
-  const convRows: Row[] = [
-    { name: "delegated", figures: [fmt(route.delegated)] },
-    { name: "inline", figures: [fmt(route.inline)] },
-  ]
-  const fanRows: Row[] = [
-    { name: "per delegated conversation", figures: [route.delegated > 0 ? route.childrenPerDelegated.toFixed(1) : "—"] },
-  ]
   return (
     <box flexDirection="column" gap={1}>
-      <text wrapMode="none">
-        <span style={{ fg: props.p().base, bold: true }}>{fmtCompact(totalTokens)}</span>
-        <span style={{ fg: props.p().muted }}>
-          {` tokens · ${fmt(props.r.totals.sessions)} sessions · ${fmt(props.r.totals.subagents)} subagents · ${fmt(props.r.totals.steps)} steps`}
-        </span>
-      </text>
-      <text wrapMode="none" fg={props.p().muted}>
-        {`cache hit ${hit} (${fmtCompact(tokens.cacheRead)} read)${tokens.cacheWrite > 0 ? ` · write ${fmtCompact(tokens.cacheWrite)}` : ""} · ${
-          props.r.scope === "all" ? "all projects" : props.r.project ? `project ${props.r.project}` : "no project matched this directory · s for all projects"
-        } · steps inside the window`}
-      </text>
-
-      <Section p={props.p} title="By squad">
-        <Table p={props.p} head={["squad", "sessions", "subagents", "steps", "tokens", "cache", "share"]} rows={() => squadRows} empty="No steps in this period." cells={8} />
-      </Section>
-
-      <Section p={props.p} title="By agent">
-        <Table p={props.p} head={["agent", "sessions", "steps", "tokens", "cache", "share"]} rows={() => agentRows} empty="No steps in this period." cells={8} />
-      </Section>
-
-      <Section p={props.p} title="By model">
-        <Table p={props.p} head={["model", "sessions", "steps", "tokens", "cache", "share"]} rows={() => modelRows} empty="No steps in this period." cells={8} />
-      </Section>
-
-      <Section p={props.p} title="Route">
-        <Table p={props.p} head={["tokens", "share"]} rows={() => tokenRows} cells={18} empty="No tokens in this period." />
-        <Table p={props.p} head={["conversations", "count"]} rows={() => convRows} empty="No conversations in this period." />
-        <Table p={props.p} head={["fan-out", "subagents"]} rows={() => fanRows} empty="Nothing delegated in this period." />
-        <Show when={props.r.orphanChildren > 0}>
-          <text fg={props.p().muted}>{`${fmt(props.r.orphanChildren)} children whose parent is outside the database`}</text>
-        </Show>
-      </Section>
-
-      <Section p={props.p} title="Largest sessions">
-        <Table p={props.p} head={["session", "subagents", "steps", "span", "tokens", "cache", "share"]} rows={sessionRows} empty="No steps in this period." cells={6} />
-      </Section>
-
-      <ContextSection p={props.p} context={props.context} note={props.note} />
+      <box flexDirection="column">
+        <text wrapMode="none">
+          <span style={{ fg: props.p().base, bold: true }}>{fmtCompact(totalTokens)}</span>
+          <span style={{ fg: props.p().muted }}>
+            {` tokens · ${fmt(props.r.totals.sessions)} conversations · ${fmt(props.r.totals.subagents)} subagent sessions · ${fmt(props.r.totals.steps)} steps`}
+          </span>
+        </text>
+        <text wrapMode="none" fg={props.p().muted}>
+          {`${pct(cacheHit(tokens))} cached (${fmtCompact(tokens.cacheRead)} read) · counts are assistant steps inside the window`}
+        </text>
+      </box>
 
       <Section p={props.p} title="What to do">
         <Show when={props.r.recommendations.length > 0} fallback={<text fg={props.p().muted}>Nothing stands out in this period.</text>}>
           <Index each={props.r.recommendations}>
             {(rec) => (
-              <text wrapMode="none">
+              <text wrapMode="word">
                 <span style={{ fg: props.p().base }}>{rec().figure}</span>
                 <span style={{ fg: props.p().muted }}>{` — ${rec().advice}`}</span>
               </text>
@@ -219,6 +217,29 @@ function Body(props: { p: () => Palette; r: Report; hidden: () => boolean; conte
           </Index>
         </Show>
       </Section>
+
+      <Section p={props.p} title="By squad">
+        <Table p={props.p} head={["squad", "sessions", "steps", "tokens", "cached", "share"]} rows={squadRows} empty="No steps in this period." />
+      </Section>
+
+      <Section p={props.p} title="By model">
+        <Table p={props.p} head={["model", "sessions", "steps", "tokens", "cached", "share"]} rows={modelRows} empty="No steps in this period." />
+      </Section>
+
+      <Section p={props.p} title="Route">
+        <Metric p={props.p} label="token split" value={`${pct(route.childShare)} subagent · ${pct(1 - route.childShare)} primary`} />
+        <Metric p={props.p} label="conversations" value={`${fmt(route.delegated)} delegated · ${fmt(route.inline)} inline`} />
+        <Metric p={props.p} label="fan-out" value={route.delegated > 0 ? `${route.childrenPerDelegated.toFixed(1)} subagents per delegated session` : "—"} />
+        <Show when={props.r.orphanChildren > 0}>
+          <text fg={props.p().muted}>{`${fmt(props.r.orphanChildren)} children whose parent is outside the database`}</text>
+        </Show>
+      </Section>
+
+      <Section p={props.p} title="Largest conversations">
+        <Table p={props.p} head={["conversation", "subagents", "steps", "span", "tokens", "cached", "share"]} rows={sessionRows} empty="No steps in this period." cells={6} />
+      </Section>
+
+      <ContextSection p={props.p} context={props.context} note={props.note} />
     </box>
   )
 }
@@ -375,11 +396,18 @@ export function SquadsPage(props: { context: TuiContext; back: () => void; sessi
               <span style={{ fg: palette().base, bold: true }}>nv1-lens</span>
               <span style={{ fg: palette().muted }}>{shown() ? ` · ${formatRange(period(), shown()!.from, shown()!.to)}` : ""}</span>
             </text>
-            <text flexShrink={0} wrapMode="none">
-              <span style={{ fg: palette().muted }}>{"‹ "}</span>
-              {PERIODS.map((p) => <span style={p === period() ? { fg: palette().back, bg: palette().base, bold: true } : { fg: palette().muted }}>{` ${SHORT[p]} `}</span>)}
-              <span style={{ fg: palette().muted }}>{" ›"}</span>
-            </text>
+            <box flexDirection="row" alignItems="center" columnGap={2}>
+              <text flexShrink={0} wrapMode="none">
+                <span style={{ fg: palette().muted }}>{"[ "}</span>
+                <span style={{ fg: palette().base }}>{scope() === "all" ? "all projects" : "project"}</span>
+                <span style={{ fg: palette().muted }}>{" ]"}</span>
+              </text>
+              <text flexShrink={0} wrapMode="none">
+                <span style={{ fg: palette().muted }}>{"‹ "}</span>
+                {PERIODS.map((p) => <span style={p === period() ? { fg: palette().back, bg: palette().base, bold: true } : { fg: palette().muted }}>{` ${SHORT[p]} `}</span>)}
+                <span style={{ fg: palette().muted }}>{" ›"}</span>
+              </text>
+            </box>
           </box>
           <Show when={code()} fallback={<Show when={shown()} keyed fallback={<text fg={palette().muted}>{PENDING[period()]}</text>}>{(r: Report) => <Body p={palette} r={r} hidden={hidden} context={context} note={contextNote} />}</Show>}>
             {(c: string) => <text fg={palette().error}>{errorText(c)}</text>}
