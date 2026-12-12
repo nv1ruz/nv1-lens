@@ -26,19 +26,19 @@ flowchart LR
 | Módulo | Ruta | Responsabilidad (una línea) |
 | --- | --- | --- |
 | Contrato | `src/shared/contract.ts` | Los períodos, los scopes, los tipos del report y la definición del RPC. No calcula nada |
-| Cómputo | `src/shared/compute.ts` | Sessions y steps a report: totales, squads, agents, models, route, sessions más caras. Puro |
+| Cómputo | `src/shared/compute.ts` | Sessions y steps a report: totales, squads, agents, models, proyectos, route, sessions más caras. Puro |
 | Reglas | `src/shared/recommend.ts` | Como mucho cinco recomendaciones, la más fuerte primero |
 | Ventana | `src/shared/window.ts` | El comienzo de un período |
 | Formato | `src/shared/format.ts` | Números, porcentajes, duraciones, nombres ocultos |
 | Entry del servidor | `src/server/index.ts` | Normaliza el input, registra `report`, traduce un fallo a un código del contrato |
-| Servicio | `src/server/service.ts` | Abre la base una vez, resuelve el scope, carga y computa |
+| Servicio | `src/server/service.ts` | Abre la base una vez, resuelve el scope (proyecto o árbol de la session), carga y computa |
 | Ruta de la base | `src/server/db.ts` | Dónde vive la base y si tiene las columnas que el loader lee |
 | Driver | `src/server/driver.ts` | Un handle read-only: `bun:sqlite`, si no `node:sqlite` |
 | Loader | `src/server/load.ts` | El SQL: sessions, steps de la ventana, resolución de proyecto |
 | Entry de la terminal | `src/tui/index.tsx` | El route y el comando, cada registro fallando solo en un toast |
 | Página | `src/tui/page.tsx` | El árbol reactivo que dibuja el report |
 | Cliente | `src/tui/client.ts` | La llamada al RPC, el reintento de `rpc.unavailable`, la lectura del código de error |
-| Vistas | `src/tui/view.ts` | Los helpers puros: período, barras, nombres ocultos, cache hit, paleta |
+| Vistas | `src/tui/view.ts` | Los helpers puros: período y scope, barras, nombres ocultos, cache hit, paleta |
 
 ## Dependencias
 
@@ -77,7 +77,7 @@ sequenceDiagram
   I->>S: report(period, scope, directory, sessionId)
   S->>S: abre una vez, chequea el schema, comienzo del período
   S->>L: loadSessions()
-  S->>L: loadSteps(from, to, projectIds?)
+  S->>L: loadSteps(from, to, projectIds?, sessionIds?)
   S->>X: compute(sessions, steps, period, scope, project)
   X-->>S: Report
   S-->>I: Report

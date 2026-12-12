@@ -1,4 +1,4 @@
-import { duration, fmt, pct } from "./format"
+import { count, duration, pct } from "./format"
 import type { Recommendation } from "./contract"
 
 export type RecommendStats = {
@@ -30,7 +30,7 @@ function noDelegation(s: RecommendStats): Recommendation | null {
   return {
     rule: "no-delegation",
     percent: 100,
-    figure: `${fmt(s.inline)} conversations, none delegated`,
+    figure: `${count(s.inline, "session")}, none delegated`,
     advice: "Check that inline-first is a choice, not the only path",
   }
 }
@@ -40,7 +40,7 @@ function wideFanout(s: RecommendStats): Recommendation | null {
   return {
     rule: "wide-fanout",
     percent: oneDecimal(Math.min(100, 20 * s.childrenPerDelegated)),
-    figure: `each delegated conversation opens ${s.childrenPerDelegated.toFixed(1)} children`,
+    figure: `each delegated session opens ${s.childrenPerDelegated.toFixed(1)} children`,
     advice: "Trim the handoffs: a wide tree costs a wide report",
   }
 }
@@ -53,8 +53,8 @@ function longConversation(s: RecommendStats): Recommendation | null {
   return {
     rule: "long-conversation",
     percent: oneDecimal((100 * tokens) / s.totalTokens),
-    figure: `${fmt(over.length)} conversations over ${duration(longest)}`,
-    advice: "One conversation per task",
+    figure: `${count(over.length, "session")} over ${duration(longest)}`,
+    advice: "One session per task",
   }
 }
 

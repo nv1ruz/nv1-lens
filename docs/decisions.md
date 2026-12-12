@@ -33,7 +33,8 @@ configuración.
 | Fork | Sólo los steps creados desde el fork | Un fork copia las filas del padre con su tiempo original |
 | Step en curso | Cuenta como step y no suma tokens | Es lo que hace el comando, y dos reports seguidos no pueden discrepar por un step en vuelo |
 | Proyecto | Toda id del worktree más largo que contiene el directorio | La base puede tener dos filas para la misma carpeta |
-| Scope inicial | El proyecto de la session; `s` pasa a todos los proyectos | Abrir en el total de la instancia responde una pregunta que el dueño no hizo y esconde su propio trabajo |
+| Scope inicial | El proyecto de la session; `s` cicla `project`, `session` y `all` | Abrir en el total de la instancia responde una pregunta que el dueño no hizo y esconde su propio trabajo |
+| Scope de session | La session raíz desde la que se abrió la página y todo lo que delegó | Es lo que costó esa session; contar sólo su propia session deja afuera la delegación que la explica |
 | Empaquetado | Dos entry points y un contrato compartido, sin hooks ni estado | El host carga cada mitad en su runtime; una no debe tumbar la otra |
 | Reglas | Genéricas, sin nombre de squad, agent o preset | El plugin sirve para cualquier conjunto de agents; un preset es dato |
 
@@ -45,7 +46,8 @@ configuración.
 | Squad anidado | El squad es la fila del total; el primario va como `· own` y los delegados cuelgan debajo | La relación agent→squad no se veía, y `sessions` significaba dos cosas en la misma columna |
 | Proporción | Barra y porcentaje en una sola columna final | Eran la misma cifra dibujada dos veces |
 | Route | Tres métricas con su etiqueta, no tres tablas | Tres headers de una fila, cada uno con otro significado, se leían como una tabla rota |
-| Context | Nombra su sujeto: la sesión más grande | "Context" sin sujeto en una página con decenas de sesiones |
+| Context | Nombra la session que mide (título y proyecto), `c` la recorre, y cierra con el total estimado | "Context" sin sujeto en una página con decenas de sesiones; sin la suma no se ve el denominador de cada share, y sin la tecla no hay forma de mirar otra session |
+| By project | Tabla plana, sólo en `all projects`, sobre todas las sessions raíz | Agrupar el top 5 de `Largest sessions` haría filas que no suman; en un solo proyecto sería una fila al 100% |
 | Alcance | Junto al selector de período | Es un control, no una cifra del período |
 | Rótulo de rol | `· own` es texto fijo; el nombre de cada fila sale del dato | Ningún patrón de nomenclatura sostiene la agrupación |
 
@@ -70,6 +72,7 @@ en su primario, no es una partición de agents.
 | La fila del squad como el primario solo, con el total implícito en la suma del árbol | El total del squad deja de existir como número y no se puede comparar un squad con otro |
 | Una sección `By agent` aparte | Repetía el total de cada agent sin decir a qué squad pertenecía; la relación ya está en el árbol |
 | Rotular la fila propia `primary` | Un agent que se llame `primary` vuelve la fila ambigua |
+| El scope de session como sólo esa session, sin sus delegadas | Deja afuera la delegación, que es la mayor parte de lo que la session gastó |
 | Migrar el build a tsdown para sacar Babel | El JSX de Solid sólo lo compila `babel-preset-solid`: Oxc y Rolldown no tienen plugins de AST, y `solid-jsx-oxc` está en alpha. El build entero son 400 ms |
 
 ## Invariantes

@@ -5,6 +5,12 @@ export const fmt = (n: number): string => Math.round(n).toLocaleString("en-US")
 /** Un cociente como porcentaje con un decimal: 0.9871 devuelve "98.7%". */
 export const pct = (share: number): string => `${(100 * share).toFixed(1)}%`
 
+/** El sustantivo en singular cuando la cifra es una: `session`, `sessions`. */
+export const plural = (n: number, noun: string): string => `${noun}${Math.abs(n) === 1 ? "" : "s"}`
+
+/** Una cifra con su sustantivo: `1 session`, `2 sessions`. */
+export const count = (n: number, noun: string): string => `${fmt(n)} ${plural(n, noun)}`
+
 /** La misma cifra en la forma más corta que sigue siendo legible: 986, 12.4k, 4.1M, 3.2B. */
 export function fmtCompact(n: number): string {
   const abs = Math.abs(n)

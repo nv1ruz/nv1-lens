@@ -40,6 +40,7 @@ describe("recommend", () => {
     const [rec] = recommend({ ...base, conversations: [{ tokens: 400, spanMs: 2 * 86_400_000 }] })
     expect(rec.rule).toBe("long-conversation")
     expect(rec.percent).toBeCloseTo(40)
+    expect(rec.figure).toBe("1 session over 2.0 d")
   })
 
   it("orders by strength and cuts at five", () => {

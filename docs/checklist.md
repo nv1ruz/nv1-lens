@@ -98,6 +98,21 @@ Contrato: [`decisions.md`](decisions.md).
 - **entonces** es 25 %.
 - `test/view.test.ts`
 
+## 13. El scope de session cuenta la session raíz y sus delegadas
+
+- **Dado** una session raíz con una delegada y una forkeada,
+- **cuando** el report pide el scope de session desde cualquiera de las tres,
+- **entonces** vuelven los steps de las tres y una sola session raíz.
+- `test/service.test.ts`
+
+## 14. Un proyecto suma todas sus conversaciones
+
+- **Dado** tres conversaciones en dos proyectos, dos en uno y una en el otro,
+- **cuando** se computa el report,
+- **entonces** el proyecto con dos conversaciones lleva la suma de las dos, y las
+  filas de proyecto suman el total del período.
+- `test/compute.test.ts`
+
 ## No ejecutables
 
 | Criterio | Cómo se revisa | Quién |
@@ -155,17 +170,24 @@ alguna es un defecto de la página, no una verdad nueva.
 Lo corre el dueño, en su OpenCode. Son los casos de arriba que ningún test
 alcanza.
 
-- [ ] `/nv1-lens` abre la página: el resumen (tokens, conversations, subagent
+- [ ] `/nv1-lens` abre la página: el resumen (tokens, sessions, subagent
       sessions, steps, cached), el alcance y el selector de período, "What to do",
-      "By squad" con el primario (`· own`) y sus delegados anidados, "By model",
-      "Route" en tres métricas, "Largest conversations", "Context — largest
-      session"; `Esc` vuelve. — fecha, observación:
+      "By squad" con el primario (`· own`) y sus delegados anidados, "By project"
+      sólo en todos los proyectos, "By model",
+      "Route" en tres métricas, "Largest sessions", "Context — <título de la
+      session> · <proyecto>" con su total; `Esc` vuelve. — fecha, observación:
 - [ ] En "By squad", las filas anidadas suman la fila del squad en sessions, steps
       y tokens. — fecha, observación:
 - [ ] Izquierda y derecha cambian el período y todas las cifras cambian con él. —
       fecha, observación:
-- [ ] Al abrir, el alcance es el proyecto de la session; `s` lo pasa a todos los
-      proyectos y vuelve, y el encabezado dice cuál. — fecha, observación:
+- [ ] Al abrir, el alcance es el proyecto de la session; `s` cicla por este
+      proyecto, esta session y todos los proyectos, y el encabezado dice cuál. —
+      fecha, observación:
+- [ ] Con el alcance en "this session", la página agrupa una sola session y
+      las cifras son las de la session desde la que se abrió, con sus delegadas. —
+      fecha, observación:
+- [ ] `c` cambia la session que mide Context, el título de la sección la nombra y
+      los buckets cambian con ella. — fecha, observación:
 - [ ] `h` oculta los títulos de sessions y los nombres de proyecto; `h` de nuevo
       los muestra. — fecha, observación:
 - [ ] `r` recalcula y las cifras avanzan. — fecha, observación:

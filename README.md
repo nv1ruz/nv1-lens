@@ -23,11 +23,14 @@ de OpenCode y lo instala en el cache; después reiniciá la terminal.
 Corré `/nv1-lens`, o elegí "Usage stats" en la paleta. La página abre en las últimas 24
 horas del proyecto actual: el resumen, y debajo las recomendaciones con su cifra.
 Después el detalle: los squads con sus agents anidados (el primario como `· own` y
-los delegados debajo), los models, el route (cómo se repartió el trabajo), las
-conversaciones más caras y el context de la más grande.
+los delegados debajo), los proyectos cuando mirás todos, los models, el route
+(cómo se repartió el trabajo), las sessions más caras y el context de la más
+grande.
 
-Izquierda y derecha cambian el período; `s` alterna entre este proyecto y todos;
-`h` oculta títulos de sessions y nombres de proyecto; `r` recalcula; `Esc` vuelve.
+Izquierda y derecha cambian el período; `s` cicla entre este proyecto, esta
+session y todos los proyectos; `c` cambia la session que mide la sección de
+Context; `h` oculta títulos de sessions y nombres de proyecto; `r` recalcula;
+`Esc` vuelve.
 
 ## Documentación
 

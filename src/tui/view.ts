@@ -1,11 +1,18 @@
 import type { SessionContextUsageBucketID } from "@opencode/client"
-import { PERIODS, type Period, type Tokens } from "../shared/contract"
+import { PERIODS, SCOPES, type Period, type Scope, type Tokens } from "../shared/contract"
 import { hiddenName } from "../shared/format"
 
 /** El período siguiente en `dir`, dando la vuelta: ("30d", 1) da "24h". */
 export function nextPeriod(p: Period, dir: 1 | -1, periods: readonly Period[] = PERIODS): Period {
   const i = periods.indexOf(p)
   return i < 0 ? periods[0] : periods[(i + dir + periods.length) % periods.length]
+}
+
+/** El scope que sigue en el ciclo. `session` se saltea cuando la página no sabe desde qué session se abrió. */
+export function nextScope(scope: Scope, hasSession: boolean, scopes: readonly Scope[] = SCOPES): Scope {
+  const choices = hasSession ? scopes : scopes.filter((s) => s !== "session")
+  const i = choices.indexOf(scope)
+  return choices[(i + 1) % choices.length] ?? choices[0]
 }
 
 /** La etiqueta corta de cada período, la que muestra el selector. */
@@ -39,7 +46,7 @@ export function formatRange(period: Period, from: number, to: number): string {
 }
 
 /** La línea de teclas que la página muestra al pie: primero lo que cambia la vista, después lo que la recorre. */
-export const HELP = "←→ period · s scope · h names · r refresh · Esc back · ↑↓/j/k scroll · pgup/pgdn · home/end"
+export const HELP = "←→ period · s scope · c context · h names · r refresh · Esc back · ↑↓/j/k scroll · pgup/pgdn · home/end"
 
 const ERROR_TEXT: Record<string, string> = {
   db_not_found: "The OpenCode database was not found. Set OPENCODE_DB if it lives elsewhere.",

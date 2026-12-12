@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { duration, fmt, fmtCompact, hiddenName, pct } from "../src/shared/format"
+import { count, duration, fmt, fmtCompact, hiddenName, pct } from "../src/shared/format"
 
 describe("fmtCompact", () => {
   it("keeps the shortest form that reads the same", () => {
@@ -18,5 +18,11 @@ describe("the rest of the texts", () => {
     expect(pct(0.144)).toBe("14.4%")
     expect(duration(2.4 * 86_400_000)).toBe("2.4 d")
     expect(hiddenName("conv", "ses_abcdef123456")).toBe("conv 123456")
+  })
+
+  it("agrees with a single unit", () => {
+    expect(count(1, "session")).toBe("1 session")
+    expect(count(2, "session")).toBe("2 sessions")
+    expect(count(1200, "step")).toBe("1,200 steps")
   })
 })

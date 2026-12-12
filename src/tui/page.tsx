@@ -4,9 +4,9 @@ import type { RGBA, ScrollBoxRenderable } from "@opentui/core"
 import type { Plugin } from "@opencode/plugin/tui"
 import { For, Index, Show, batch, createMemo, createSignal, onMount, type JSX } from "solid-js"
 import { PERIODS, sumTokens, type Period, type Report, type Scope, type Tokens } from "../shared/contract"
-import { duration, fmt, fmtCompact, pct } from "../shared/format"
+import { duration, fmt, fmtCompact, pct, plural } from "../shared/format"
 import { createLens, errorCode } from "./client"
-import { HELP, SHORT, barText, cacheHit, colorIndex, contextLabel, errorText, formatRange, nextPeriod, shadeOf, visibleProject, visibleTitle } from "./view"
+import { HELP, SHORT, barText, cacheHit, colorIndex, contextLabel, errorText, formatRange, nextPeriod, nextScope, shadeOf, visibleProject, visibleTitle } from "./view"
 
 type TuiContext = Plugin.Context
 type Theme = TuiContext["theme"]
@@ -96,7 +96,7 @@ function Section(props: { p: () => Palette; title: string; children: JSX.Element
   return (
     <box flexDirection="column">
       <box flexDirection="row" alignItems="center" columnGap={1}>
-        <text><span style={{ fg: props.p().base, bold: true }}>{props.title}</span></text>
+        <text flexShrink={1} wrapMode="none" truncate><span style={{ fg: props.p().base, bold: true }}>{props.title}</span></text>
         <box border={["top"]} borderColor={props.p().border} flexGrow={1} />
       </box>
       {props.children}
@@ -120,30 +120,43 @@ function colorOf(p: Palette, name: string): RGBA {
   return hue === undefined ? p.base : shadeOf(hue, p.back, p.base)
 }
 
-function ContextSection(props: { p: () => Palette; context: () => ContextUsage | null; note: () => string | null }): JSX.Element {
+function ContextSection(props: {
+  p: () => Palette
+  context: () => ContextUsage | null
+  note: () => string | null
+  hidden: () => boolean
+  largest: () => Report["conversations"][number] | undefined
+}): JSX.Element {
   const estimated = () => props.context()?.estimatedTotal ?? 0
+  const buckets = () => (props.context()?.buckets ?? []).filter((b) => b.tokens > 0)
+  // El context se mide sobre la session más grande del report: el título dice cuál es.
+  const title = () => {
+    const largest = props.largest()
+    if (!largest) return "Context"
+    return `Context — ${visibleTitle(largest.title, largest.id, props.hidden())} · ${visibleProject(largest.project, props.hidden())}`
+  }
   const rows = createMemo<Row[]>(() => {
     const whole = props.context()?.estimatedTotal ?? 0
-    return (props.context()?.buckets ?? [])
-      .filter((b) => b.tokens > 0)
-      .slice(0, 10)
-      .map((b) => ({
-        name: contextLabel(b.id),
-        figures: [fmtCompact(b.tokens)],
-        part: whole > 0 ? b.tokens / whole : 0,
-        color: colorOf(props.p(), b.id),
-      }))
+    const rows: Row[] = buckets().map((b) => ({
+      name: contextLabel(b.id),
+      figures: [fmtCompact(b.tokens)],
+      part: whole > 0 ? b.tokens / whole : 0,
+      color: colorOf(props.p(), b.id),
+    }))
+    // La sumatoria: el total estimado de la session, que es el denominador de cada share.
+    if (whole > 0) rows.push({ name: "total", bold: true, figures: [fmtCompact(whole)], part: 1, color: props.p().muted })
+    return rows
   })
   return (
-    <Section p={props.p} title="Context — largest session">
-      <Show when={estimated() > 0} fallback={<text fg={props.p().muted}>{`Context unavailable for the largest session.${props.note() ? ` (${props.note()})` : ""}`}</text>}>
+    <Section p={props.p} title={title()}>
+      <Show when={estimated() > 0} fallback={<text fg={props.p().muted}>{`Context unavailable.${props.note() ? ` (${props.note()})` : ""}`}</text>}>
         <Table p={props.p} head={["source", "tokens", "share"]} rows={rows} empty="No context measured." cells={8} />
       </Show>
     </Section>
   )
 }
 
-function Body(props: { p: () => Palette; r: Report; hidden: () => boolean; context: () => ContextUsage | null; note: () => string | null }): JSX.Element {
+function Body(props: { p: () => Palette; r: Report; hidden: () => boolean; context: () => ContextUsage | null; note: () => string | null; contextIndex: () => number }): JSX.Element {
   const tokens = props.r.totals.tokens
   const totalTokens = sumTokens(tokens)
   const shareOfTotal = (t: Tokens) => (totalTokens > 0 ? total(t) / totalTokens : 0)
@@ -175,6 +188,13 @@ function Body(props: { p: () => Palette; r: Report; hidden: () => boolean; conte
       }
       return [squad, own, ...kids]
     })
+  const projectRows = (): Row[] =>
+    props.r.byProject.map((p) => ({
+      name: p.project,
+      figures: [fmt(p.sessions), fmt(p.steps), fmtCompact(total(p.tokens)), pct(cacheHit(p.tokens))],
+      part: shareOfTotal(p.tokens),
+      color: colorOf(props.p(), p.project),
+    }))
   const modelRows = (): Row[] =>
     props.r.byModel.map((m) => ({
       name: m.model,
@@ -196,12 +216,19 @@ function Body(props: { p: () => Palette; r: Report; hidden: () => boolean; conte
       <box flexDirection="column">
         <text wrapMode="none">
           <span style={{ fg: props.p().base, bold: true }}>{fmtCompact(totalTokens)}</span>
-          <span style={{ fg: props.p().muted }}>
-            {` tokens · ${fmt(props.r.totals.sessions)} conversations · ${fmt(props.r.totals.subagents)} subagent sessions · ${fmt(props.r.totals.steps)} steps`}
-          </span>
+          <span style={{ fg: props.p().muted }}>{" tokens · "}</span>
+          <span style={{ fg: props.p().base, bold: true }}>{fmt(props.r.totals.sessions)}</span>
+          <span style={{ fg: props.p().muted }}>{` ${plural(props.r.totals.sessions, "session")} · `}</span>
+          <span style={{ fg: props.p().base, bold: true }}>{fmt(props.r.totals.subagents)}</span>
+          <span style={{ fg: props.p().muted }}>{` ${plural(props.r.totals.subagents, "subagent session")} · `}</span>
+          <span style={{ fg: props.p().base, bold: true }}>{fmt(props.r.totals.steps)}</span>
+          <span style={{ fg: props.p().muted }}>{` ${plural(props.r.totals.steps, "step")}`}</span>
         </text>
-        <text wrapMode="none" fg={props.p().muted}>
-          {`${pct(cacheHit(tokens))} cached (${fmtCompact(tokens.cacheRead)} read) · counts are assistant steps inside the window`}
+        <text wrapMode="none">
+          <span style={{ fg: props.p().base, bold: true }}>{pct(cacheHit(tokens))}</span>
+          <span style={{ fg: props.p().muted }}>{" cached ("}</span>
+          <span style={{ fg: props.p().base, bold: true }}>{fmtCompact(tokens.cacheRead)}</span>
+          <span style={{ fg: props.p().muted }}>{" read) · counts are assistant steps inside the window"}</span>
         </text>
       </box>
 
@@ -222,24 +249,30 @@ function Body(props: { p: () => Palette; r: Report; hidden: () => boolean; conte
         <Table p={props.p} head={["squad", "sessions", "steps", "tokens", "cached", "share"]} rows={squadRows} empty="No steps in this period." />
       </Section>
 
+      <Show when={props.r.scope === "all"}>
+        <Section p={props.p} title="By project">
+          <Table p={props.p} head={["project", "sessions", "steps", "tokens", "cached", "share"]} rows={projectRows} empty="No steps in this period." />
+        </Section>
+      </Show>
+
       <Section p={props.p} title="By model">
         <Table p={props.p} head={["model", "sessions", "steps", "tokens", "cached", "share"]} rows={modelRows} empty="No steps in this period." />
       </Section>
 
       <Section p={props.p} title="Route">
         <Metric p={props.p} label="token split" value={`${pct(route.childShare)} subagent · ${pct(1 - route.childShare)} primary`} />
-        <Metric p={props.p} label="conversations" value={`${fmt(route.delegated)} delegated · ${fmt(route.inline)} inline`} />
+        <Metric p={props.p} label="sessions" value={`${fmt(route.delegated)} delegated · ${fmt(route.inline)} inline`} />
         <Metric p={props.p} label="fan-out" value={route.delegated > 0 ? `${route.childrenPerDelegated.toFixed(1)} subagents per delegated session` : "—"} />
         <Show when={props.r.orphanChildren > 0}>
           <text fg={props.p().muted}>{`${fmt(props.r.orphanChildren)} children whose parent is outside the database`}</text>
         </Show>
       </Section>
 
-      <Section p={props.p} title="Largest conversations">
-        <Table p={props.p} head={["conversation", "subagents", "steps", "span", "tokens", "cached", "share"]} rows={sessionRows} empty="No steps in this period." cells={6} />
+      <Section p={props.p} title="Largest sessions">
+        <Table p={props.p} head={["session", "subagents", "steps", "span", "tokens", "cached", "share"]} rows={sessionRows} empty="No steps in this period." cells={6} />
       </Section>
 
-      <ContextSection p={props.p} context={props.context} note={props.note} />
+      <ContextSection p={props.p} context={props.context} note={props.note} hidden={props.hidden} largest={() => props.r.conversations[props.contextIndex()]} />
     </box>
   )
 }
@@ -256,10 +289,14 @@ export function SquadsPage(props: { context: TuiContext; back: () => void; sessi
   const [contextNote, setContextNote] = createSignal<string | null>(null)
   const [code, setCode] = createSignal<string | null>(null)
   const [loading, setLoading] = createSignal(false)
+  // Cuál de las sessions del report mide la sección de Context: `c` las recorre.
+  const [contextIndex, setContextIndex] = createSignal(0)
   const palette = createMemo(() => paletteOf(props.context.theme))
 
   // Sólo la última request puede escribir la página.
   let request = 0
+  // Y la última lectura de context, que se puede pedir sin recargar el report.
+  let contextRequest = 0
   // El cliente puede contestar el payload envuelto en `data` (el cliente generado
   // lo desenvuelve, uno crudo no): se aceptan las dos formas.
   const toUsage = (value: unknown): ContextUsage | null => {
@@ -269,8 +306,9 @@ export function SquadsPage(props: { context: TuiContext; back: () => void; sessi
     if (typeof usage.estimatedTotal !== "number" && !Array.isArray(usage.buckets)) return null
     return usage
   }
-  const loadContext = (r: Report, n: number) => {
-    const sessionID = r.conversations[0]?.id
+  const loadContext = (r: Report, index: number) => {
+    const n = ++contextRequest
+    const sessionID = r.conversations[index]?.id
     if (!sessionID) {
       setContextNote("no session to measure")
       return
@@ -287,7 +325,7 @@ export function SquadsPage(props: { context: TuiContext; back: () => void; sessi
       }
       usage.call(client.experimental!.session, { sessionID, topItems: 1 }).then(
         (value) => {
-          if (n !== request) return
+          if (n !== contextRequest) return
           const parsed = toUsage(value)
           if (parsed === null) {
             const keys = value && typeof value === "object" ? Object.keys(value).join(", ") : String(value)
@@ -299,7 +337,7 @@ export function SquadsPage(props: { context: TuiContext; back: () => void; sessi
           setContextNote(null)
         },
         (e: unknown) => {
-          if (n !== request) return
+          if (n !== contextRequest) return
           setContext(null)
           setContextNote(e instanceof Error ? e.message : String(e))
         },
@@ -323,9 +361,10 @@ export function SquadsPage(props: { context: TuiContext; back: () => void; sessi
         if (n !== request) return
         batch(() => {
           setReport(value)
+          setContextIndex(0)
           setLoading(false)
         })
-        loadContext(value, n)
+        loadContext(value, 0)
       },
       (e: unknown) => {
         if (n !== request) return
@@ -346,10 +385,24 @@ export function SquadsPage(props: { context: TuiContext; back: () => void; sessi
     setPeriod(next)
     load(next, scope())
   }
-  const toggleScope = () => {
-    const next: Scope = scope() === "all" ? "project" : "all"
+  // La página puede abrirse desde home, sin session: ahí el scope `session` no
+  // tiene a qué apuntar y el ciclo lo saltea.
+  const hasSession = props.sessionId !== undefined
+  const cycleScope = () => {
+    const next = nextScope(scope(), hasSession)
     setScope(next)
     load(period(), next)
+  }
+  // Recorre las sessions que el report trae, de la más grande a la más chica, y
+  // vuelve a medir el context de la elegida sin recargar el report.
+  const cycleContext = () => {
+    const r = report()
+    if (!r || r.conversations.length < 2 || loading()) return
+    const next = (contextIndex() + 1) % r.conversations.length
+    setContextIndex(next)
+    setContext(null)
+    setContextNote(null)
+    loadContext(r, next)
   }
 
   let scroll: ScrollBoxRenderable | undefined
@@ -365,7 +418,8 @@ export function SquadsPage(props: { context: TuiContext; back: () => void; sessi
       commands: [
         { id: "nv1-lens.prev", title: "previous period", bind: "left", run: () => turn(-1) },
         { id: "nv1-lens.next", title: "next period", bind: "right", run: () => turn(1) },
-        { id: "nv1-lens.scope", title: "switch between this project and all projects", bind: "s", run: toggleScope },
+        { id: "nv1-lens.scope", title: "switch the scope: this project, this session, all projects", bind: "s", run: cycleScope },
+        { id: "nv1-lens.context", title: "measure the context of the next session", bind: "c", run: cycleContext },
         { id: "nv1-lens.hide", title: "hide or show names", bind: "h", run: () => { setHidden((v) => !v) } },
         { id: "nv1-lens.refresh", title: "recalculate", bind: "r", run: refresh },
         { id: "nv1-lens.back", title: "back", bind: "escape", run: () => props.back() },
@@ -399,7 +453,7 @@ export function SquadsPage(props: { context: TuiContext; back: () => void; sessi
             <box flexDirection="row" alignItems="center" columnGap={2}>
               <text flexShrink={0} wrapMode="none">
                 <span style={{ fg: palette().muted }}>{"[ "}</span>
-                <span style={{ fg: palette().base }}>{scope() === "all" ? "all projects" : "project"}</span>
+                <span style={{ fg: palette().base }}>{scope() === "all" ? "all projects" : scope() === "session" ? "this session" : "project"}</span>
                 <span style={{ fg: palette().muted }}>{" ]"}</span>
               </text>
               <text flexShrink={0} wrapMode="none">
@@ -409,7 +463,7 @@ export function SquadsPage(props: { context: TuiContext; back: () => void; sessi
               </text>
             </box>
           </box>
-          <Show when={code()} fallback={<Show when={shown()} keyed fallback={<text fg={palette().muted}>{PENDING[period()]}</text>}>{(r: Report) => <Body p={palette} r={r} hidden={hidden} context={context} note={contextNote} />}</Show>}>
+          <Show when={code()} fallback={<Show when={shown()} keyed fallback={<text fg={palette().muted}>{PENDING[period()]}</text>}>{(r: Report) => <Body p={palette} r={r} hidden={hidden} context={context} note={contextNote} contextIndex={contextIndex} />}</Show>}>
             {(c: string) => <text fg={palette().error}>{errorText(c)}</text>}
           </Show>
         </box>

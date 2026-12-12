@@ -1,12 +1,24 @@
 import { describe, expect, it } from "vitest"
 import { zeroTokens } from "../src/shared/contract"
-import { barText, cacheHit, colorIndex, contextLabel, formatRange, nextPeriod, shadeOf, visibleProject, visibleTitle } from "../src/tui/view"
+import { barText, cacheHit, colorIndex, contextLabel, formatRange, nextPeriod, nextScope, shadeOf, visibleProject, visibleTitle } from "../src/tui/view"
 
 describe("nextPeriod", () => {
   it("wraps around", () => {
     expect(nextPeriod("24h", -1)).toBe("30d")
     expect(nextPeriod("30d", 1)).toBe("24h")
     expect(nextPeriod("7d", 1)).toBe("30d")
+  })
+})
+
+describe("nextScope", () => {
+  it("cycles through the three scopes when the page has a session", () => {
+    expect(nextScope("project", true)).toBe("session")
+    expect(nextScope("session", true)).toBe("all")
+    expect(nextScope("all", true)).toBe("project")
+  })
+  it("skips the session scope when there is no session", () => {
+    expect(nextScope("project", false)).toBe("all")
+    expect(nextScope("all", false)).toBe("project")
   })
 })
 
