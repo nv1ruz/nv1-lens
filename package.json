@@ -1,6 +1,6 @@
 {
-  "name": "opencode-nv1-lens",
-  "version": "0.0.0",
+  "name": "nv1-lens",
+  "version": "1.0.0",
   "description": "A /nv1-lens page for OpenCode: which squad, agent and route spends the tokens, and what to do about it.",
   "type": "module",
   "license": "MIT",

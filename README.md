@@ -4,19 +4,19 @@ Una página `/nv1-lens` para OpenCode que muestra qué squad, agent y route se l
 los tokens, y qué hacer al respecto. Lee la base del host read-only: no escribe,
 no llama a un model y no manda nada fuera de la máquina.
 
-- Estado: alpha — 0.0.0, sin publicar
+- Estado: 1.0.0
 - Requisitos: Node 24, OpenCode 2
 - Licencia: MIT
 
 ## Instalación
 
 ```sh
-opencode plugin add opencode-nv1-lens@latest
+opencode plugin add nv1-lens@latest
 ```
 
-Hasta que el paquete esté en npm, instalalo desde una copia local: los pasos y el
-rollback están en el [playbook](docs/playbook.md). El comando agrega un plugin a tu configuración
-de OpenCode y lo instala en el cache; después reiniciá la terminal.
+El comando agrega el plugin a tu configuración de OpenCode y lo instala en el
+cache; después reiniciá la terminal. Si la instalación falla, los pasos y el
+rollback están en el [playbook](docs/playbook.md).
 
 ## Uso mínimo
 
